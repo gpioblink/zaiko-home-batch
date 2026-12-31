@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 *-barcodes.csv
 .env
+*-barcodes.sqlite3*

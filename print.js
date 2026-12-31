@@ -23,11 +23,18 @@ function render(label, { renderWidthPx: w, renderHeightPx: h }) {
   const modules = (label.barcode.length + 2) * 11 + 13 + 20;
   const width = modules * Math.floor(w / modules);
   const bottom = Math.floor(h * 0.51);
-  drawCode128(ctx, (w - width) / 2, 12, width, bottom - 12, label.barcode);
+  drawCode128(
+    ctx,
+    Math.floor((w - width) / 2),
+    12,
+    width,
+    bottom - 12,
+    label.barcode,
+  );
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   ctx.font = "22px monospace";
-  ctx.fillText(label.barcode, w / 2, bottom + 5);
+  ctx.fillText(label.barcode, w / 2, bottom + 5, w - 12);
   drawFixedTextWithEllipsis(ctx, label.productName.replace(/\s+/g, " "), {
     x: w / 2,
     y: bottom + 36,
@@ -96,16 +103,13 @@ function parse(text) {
     throw Error("CSV の形式を確認してください。");
   const seen = new Set();
   return data.map(({ barcode, name, registrationDate, type }, i) => {
-    const prefix = new Map([
-      ["Item", "ZI"],
-      ["Space", "ZP"],
-      ["Storage", "ZB"],
-      ["Location", "ZP"],
-    ]).get(type);
+    const kinds = new Set(["Item", "Storage", "Location", "Space"]);
+    // 24 Code 128-B characters fit the smallest supported 320 px label.
     if (
       !name?.trim() ||
-      !/^Z[IBP][A-Z0-9]{7}$/.test(barcode) ||
-      !barcode.startsWith(prefix) ||
+      !kinds.has(type) ||
+      !barcode ||
+      !/^[!-~]{1,24}$/.test(barcode) ||
       seen.has(barcode) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(registrationDate) ||
       !Number.isFinite(Date.parse(registrationDate)) ||
