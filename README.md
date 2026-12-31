@@ -15,22 +15,41 @@ key,type,name,parent
 
 ドライバーの `parent` に `2` と書くと、工具箱の中に登録されます。スクリプトは工具箱の登録時に取得したリソース ID（UUID）を使って親子関係を設定します。出力される `*-barcodes.csv` には、照合用に `key` とリソース ID の両方が残ります。
 
-別の CSV ではまた `1` から始めて構いません。**同じ `key` を再利用しても毎回新規登録されます。** 過去に登録した箱をその `key` で親に指定したり、既存の物品を更新したりすることはできません。
+別の CSV ではまた `1` から始めて構いません。**同じ `key` を再利用しても毎回新規登録されます。** 登録済みの箱に追加するときは、下記の `barcode:` か `uuid:` を使ってください。
 
 `example.csv` と `tool.jpg` を複製して編集してください。UTF-8（BOM 可）で保存します。
 
 |列|内容|
 |---|---|
-|key|必須。同じ CSV 内で重複しない仮 ID。連番でも `box` のような文字列でも可|
+|key|必須。同じ CSV 内で重複しない仮 ID。連番や `box` など。`barcode:` と `uuid:` で始まる値は予約済み|
 |type|必須。Location（場所）、Space（スペース）、Storage（箱などの収納）、Item（物品）|
 |name|必須。登録名とラベル名|
-|parent|同じ CSV の親の key。直下なら空欄。Location は親を持てず、Item は親にできません|
+|parent|同じ CSV の親の key、既存の親の `barcode:値` または `uuid:値`。ルート直下なら空欄。Location は親を持てず、Item は親にできません|
 |image|CSV と同じフォルダ以下の画像ファイル。例 `photos/01.png`。向きを補正し長辺最大 2048 px の JPEG に変換|
 |notes|メモ|
 |amount|Item の数量。0 以上の整数、省略時は 1|
 |unit|Item の単位。省略時は「個」|
 
-子を先に書いても親から順に登録します。サンプルは作業部屋 → 棚の上段 → 工具箱 → 精密ドライバーです。画像や親の指定を含め、全行を通信前に検査します。
+子を先に書いても親から順に登録します。サンプルは作業部屋 → 棚の上段 → 工具箱 → 精密ドライバーです。画像、親の指定形式、循環参照を全行チェックしてから通信します。
+
+### 登録済みの箱に追加する
+
+**既存の箱の行は書かず、追加するものだけを CSV に書きます。** 例えば工具箱のラベルが `ZB1234567` なら、次の CSV で工具箱に小箱とペンチを追加し、小箱にドライバーを入れられます。
+
+```csv
+key,type,name,parent
+1,Item,ドライバー,2
+2,Storage,小箱,barcode:ZB1234567
+3,Item,ペンチ,barcode:ZB1234567
+```
+
+バーコードが手元になければ、前回の出力 CSV の `resourceId` を使い、`uuid:12345678-1234-4321-8123-123456789abc` のように指定できます。両方の形式を同じ CSV で使えます。出力 CSV と印刷対象に入るのは新規登録した行だけです。
+
+既存の親を指定したときは **`--dry-run` でも次節の接続設定とログイン Cookie が必要です**。読み取り専用の API で親の名前・種別・UUID を表示します。登録前に意図した箱か確認してください。既存の親を指定しない場合はオフラインで確認できます。
+
+通常の登録でも、画像のアップロードや新規登録を始める前にすべての既存の親を照合します。親にできるのは自分が所有する Location、Space、Storage です。見つからない親や Item があれば、新規登録は 0 件のまま停止します。
+
+### セットアップと事前確認
 
 ```bash
 python3 -m venv .venv
@@ -99,7 +118,7 @@ build.js は zaiko-home の 25d5e70 からラベル描画・BMP 変換・プリ�
 
 ローカルで PostgreSQL 16、S3 互換の Moto、テスト用セッションを使用しました。zaiko-home の fb01482（infra の prod タグ 2026-04-19-3 と同日のソース）、25d5e70（main）、50b4899（ci/dev-infra-validation）で確認しました。稼働中の prod イメージとの完全一致は未確認です。
 
-使う API は users/me、images/upload-request、署名付き PUT、images/upload-complete、resources/barcode、resources のみです。次の検証はさらに resources/graph、resources/{id}、resources/search と画像取得を使います。
+使う API は users/me、images/upload-request、署名付き PUT、images/upload-complete、resources/barcode、resources/{id}、resources のみです。次の検証はさらに resources/graph、resources/search と画像取得を使います。
 
 ```bash
 python -m unittest
