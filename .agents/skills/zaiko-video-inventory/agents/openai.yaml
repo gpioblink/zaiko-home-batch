@@ -1,0 +1,4 @@
+interface:
+  display_name: "動画から在庫登録データを作成"
+  short_description: "収納動画から階層・JAN付きの在庫CSVと写真ZIPを作成する"
+  default_prompt: "$zaiko-video-inventory を使って、収納動画から zaiko-home 用の CSV と写真をまとめてください。"
