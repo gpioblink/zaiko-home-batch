@@ -1,0 +1,104 @@
+# zaiko-home-batch
+
+CSV と画像から zaiko-home に登録し、あとからブラウザでラベルを一括印刷します。登録には Python 3.10 以降、印刷には接続方式に対応した Chrome / Edge を使います。
+
+## 1. CSV を準備する
+
+`example.csv` と `tool.jpg` を複製して編集してください。UTF-8（BOM 可）で保存します。
+
+|列|内容|
+|---|---|
+|key|必須。CSV 内で一意の識別子。例 `box`|
+|type|必須。Location（場所）、Space（スペース）、Storage（箱などの収納）、Item（物品）|
+|name|必須。登録名とラベル名|
+|parent|同じ CSV の親の key。直下なら空欄。Location は親を持てず、Item は親にできません|
+|image|CSV と同じフォルダ以下の画像ファイル。例 `photos/01.png`。向きを補正し長辺最大 2048 px の JPEG に変換|
+|notes|メモ|
+|amount|Item の数量。0 以上の整数、省略時は 1|
+|unit|Item の単位。省略時は「個」|
+
+子を先に書いても親から順に登録します。サンプルは作業部屋 → 棚の上段 → 工具箱 → 精密ドライバーです。画像や親の指定を含め、全行を通信前に検査します。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python batch.py example.csv --dry-run
+```
+
+## 2. 登録する
+
+対象の zaiko-home にログインし、ブラウザの開発者ツールの Network で `GET /v1/users/me` のリクエストを確認します。対象 API のセッション Cookie だけを `名前=値` 形式で下の read に入力してください。Cookie はパスワードと同様に扱い、ファイルや履歴に残さないでください。
+
+|環境|ZAIKO_API|ZAIKO_ORIGIN|
+|---|---|---|
+|dev|https://api-dev.zaiko-home.com|https://app-dev.zaiko-home.com|
+|prod|https://api.zaiko-home.com|https://app.zaiko-home.com|
+|ローカル例|http://127.0.0.1:8081|http://localhost:8080|
+
+Bash の実行例です。接続先と Cookie は同じ環境のものを使います。
+
+```bash
+export ZAIKO_API=https://api-dev.zaiko-home.com
+export ZAIKO_ORIGIN=https://app-dev.zaiko-home.com
+read -rsp 'Session cookie: ' ZAIKO_COOKIE
+echo
+export ZAIKO_COOKIE
+python batch.py example.csv
+unset ZAIKO_COOKIE
+```
+
+カレントディレクトリの `YYYYMMDD-HHMMSS-barcodes.csv` に成功ごとに key、サーバーのリソース ID、種別、名前、コード、登録日を追記します。日時は実行端末の現地時間です。数量にかかわらず 1 リソースにつき 1 枚です。本体のコード規則に合わせ、ZP / ZB / ZI と英数字 7 桁を採番し、バーコード検索で未使用を確認してから登録します。API 上の種別は本体と同じ QR、ラベルの表現は Code 128 です。
+
+**毎回新規登録します。** 一括トランザクションや自動再試行はありません。停止時は出力 CSV と最後に表示されたコードの検索結果を照合してください。応答を受け取る前にサーバーで登録済みの場合もあります。同じ CSV をそのまま再実行すると重複します。印刷だけやり直す場合は出力 CSV を再利用してください。
+
+## 3. 一括印刷する
+
+ビルド済み ZIP は展開後に次のコマンドだけで起動できます。
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
+```
+
+[印刷画面](http://127.0.0.1:8765/) で出力 CSV を読み込み、機種・接続方法と対象行を選び、一括印刷を押します。ブラウザの接続ダイアログで機器を選択します。CSV はブラウザ内で処理し、印刷時に zaiko-home へのログインは不要です。静的配信する場合は HTTPS のルートに dist の中身を配置します。
+
+|機種|接続|ラベル|
+|---|---|---|
+|Brother QL-800|WebUSB|DK-1209 62×29 mm|
+|Phomemo M110 / M110S|Web Bluetooth または WebUSB|40×30 mm|
+|SUPVAN T50 Pro|WebHID|50×30 mm|
+
+送信済みの行は選択が外れます。送信完了後も紙切れなどは実機で確認してください。通信エラー時は最後の 1 枚が印刷済みかを確認し、必要な行だけ再送します。
+
+### ソースからビルドする場合
+
+Node.js 22 以降、Git、tar を使います。隣に zaiko-home がない場合のみ clone します。別の場所なら環境変数 ZAIKO_SOURCE にそのパスを指定してください。
+
+```bash
+git clone https://github.com/gpioblink/zaiko-home.git ../zaiko-home
+npm ci
+npm run build
+```
+
+build.js は zaiko-home の 25d5e70 からラベル描画・BMP 変換・プリンタードライバと SUPVAN 用 LZMA を取り出します。用紙幅に合わせて Code 128 の最小バー幅を整数ピクセルに揃えています。
+
+## 検証
+
+ローカルで PostgreSQL 16、S3 互換の Moto、テスト用セッションを使用しました。zaiko-home の fb01482（infra の prod タグ 2026-04-19-3 と同日のソース）、25d5e70（main）、50b4899（ci/dev-infra-validation）で確認しました。稼働中の prod イメージとの完全一致は未確認です。
+
+使う API は users/me、images/upload-request、署名付き PUT、images/upload-complete、resources/barcode、resources のみです。次の検証はさらに resources/graph、resources/{id}、resources/search と画像取得を使います。
+
+```bash
+python -m unittest
+# ローカル検証用 API に example.csv を登録した直後の出力を指定
+export TEST_CSV=YYYYMMDD-HHMMSS-barcodes.csv
+python verify.py "$TEST_CSV"
+# ビルド後に実行。既存 Chromium を使う場合は CHROMIUM に実行パスを設定
+npx playwright install chromium
+export RASTER_DIR=$(mktemp -d)
+npm test
+python -m pip install zxing-cpp
+python verify_print.py
+```
+
+テストは Chromium の機器接続部分をスタブ化し、実ドライバが送ったデータを取得します。最後のスクリプトが 4 接続方式の送信データを画像に復元し、読み取ったコードと CSV の各行を照合します。実機の紙送り、濃度、OS の権限は検証範囲外です。

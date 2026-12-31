@@ -1,0 +1,5 @@
+key,type,name,parent,image,notes,amount,unit
+tool,Item,"精密ドライバー, 赤",box,tool.jpg,テスト用,3,本
+box,Storage,工具箱,shelf,,,,
+shelf,Space,棚の上段,room,,,,
+room,Location,作業部屋,,,,,

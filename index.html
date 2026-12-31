@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ラベル一括印刷 | zaiko-home</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f4f6f7;
+      color: #132e37;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      max-width: 920px;
+      margin: auto;
+      padding: 5vh 4vw;
+    }
+    header {
+      font-weight: 700;
+      color: #09685d;
+      letter-spacing: 0.06em;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 32px);
+      margin: 8px 0;
+    }
+    section {
+      background: white;
+      border: 1px solid #dae2e3;
+      border-radius: 14px;
+      padding: 20px;
+      margin: 18px 0;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      max-width: 100%;
+      cursor: pointer;
+    }
+    select,
+    button,
+    input::file-selector-button {
+      border: 1px solid #b3c6c8;
+      border-radius: 8px;
+      background: white;
+      padding: 9px 14px;
+      color: inherit;
+    }
+    input::file-selector-button {
+      background: #eaf5f3;
+      margin-right: 12px;
+    }
+    #file,
+    select {
+      display: block;
+      margin: 8px 0 16px;
+    }
+    #send {
+      color: white;
+      background: #07675a;
+      border: 0;
+      font-weight: bold;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    article {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      width: 310px;
+    }
+    p,
+    small {
+      color: #496069;
+    }
+    #status {
+      overflow-wrap: anywhere;
+      font-weight: 600;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      padding: 10px 0;
+      border-top: 1px solid #e4ebeb;
+      overflow-wrap: anywhere;
+    }
+    li label {
+      font-weight: 400;
+    }
+    input[type="checkbox"] {
+      accent-color: #07675a;
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+      margin-right: 12px;
+    }
+  </style>
+  <main>
+    <header>zaiko-home</header>
+    <h1>ラベル一括印刷</h1>
+    <small
+      >登録時の CSV
+      を読み込み、選んだラベルを順番に送信します。データはブラウザ内で処理します。</small
+    >
+    <section>
+      <label>バーコード CSV<input id="file" type="file" accept=".csv" /></label>
+      <article>
+        <label>プリンター・接続方法<select id="model"></select></label>
+        <aside>
+          <small id="media"></small>
+          <div id="preview"></div>
+        </aside>
+      </article>
+    </section>
+    <section>
+      <article>
+        <label><input id="all" type="checkbox" disabled />すべて選択</label>
+        <button id="send" disabled>一括印刷</button>
+      </article>
+      <p id="status" role="status">CSV を選択してください。</p>
+      <ul id="list"></ul>
+    </section>
+  </main>
+  <script src="print.js"></script>
+</html>
