@@ -1,0 +1,4 @@
+interface:
+  display_name: "在庫の中古相場まとめ"
+  short_description: "国内の落札実績から売りどきと根拠付き参考価格をCSVにまとめる"
+  default_prompt: "$zaiko-market 今回の在庫の相場まとめて。"
